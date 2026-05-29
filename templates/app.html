@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Map - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #05080f; color: #e2e8f0; }
+        .glass { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.05); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center overflow-hidden">
+
+    <div class="absolute top-0 w-full p-6 flex justify-between items-center bg-black/20 border-b border-white/5">
+        <div class="text-xs font-mono">
+            <span class="text-slate-500">OPERADOR:</span> 
+            <span id="user-display" class="text-green-400 font-bold uppercase">...</span>
+        </div>
+        <button onclick="logout()" class="text-[10px] font-black text-red-500 border border-red-500/20 px-4 py-2 rounded-lg hover:bg-red-500/10">
+            Encerrar Sessão
+        </button>
+    </div>
+
+    <div class="flex flex-col lg:flex-row gap-12 p-6">
+        <div class="text-center">
+            <h1 class="text-6xl font-black italic mb-12">NEXUS <span class="text-green-500">MAP</span></h1>
+            <div class="flex gap-6">
+                <a href="/edicao" id="btn-edicao" class="w-64 p-10 glass rounded-3xl hover:border-green-500/40 transition-all">
+                    <h2 class="text-xl font-bold uppercase">Edição</h2>
+                    <p id="desc-edicao" class="text-[10px] text-slate-500 mt-2">Mapeamento de portas e infra.</p>
+                </a>
+                <a href="/consulta" class="w-64 p-10 glass rounded-3xl hover:border-blue-500/40 transition-all">
+                    <h2 class="text-xl font-bold uppercase">Consulta</h2>
+                    <p class="text-[10px] text-slate-500 mt-2">Busca rápida de endereços.</p>
+                </a>
+            </div>
+        </div>
+
+        <div class="w-80 h-[400px] glass rounded-3xl p-6 flex flex-col">
+            <h3 class="text-[10px] font-black text-slate-400 uppercase mb-4">Live Feed</h3>
+            <div id="lista-logs" class="flex-1 overflow-y-auto space-y-3 pr-2 text-[11px]">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        const usuarioAtivo = localStorage.getItem('nexus_user');
+        const tipoAcesso = localStorage.getItem('nexus_tipo');
+
+        // TRAVA ANTI-LOOP: Se não houver usuário, para tudo e volta pro login
+        if (!usuarioAtivo) {
+            window.location.replace('/');
+        } else {
+            // Se está logado, preenche a tela
+            document.getElementById('user-display').innerText = usuarioAtivo;
+
+            if (tipoAcesso !== 'adm') {
+                const bEdicao = document.getElementById('btn-edicao');
+                bEdicao.classList.add('opacity-30', 'grayscale', 'cursor-not-allowed');
+                bEdicao.href = "#";
+                bEdicao.onclick = (e) => e.preventDefault();
+                document.getElementById('desc-edicao').innerText = "ACESSO RESTRITO";
+            }
+
+            // Inicia logs
+            carregarLogs();
+            setInterval(carregarLogs, 10000);
+        }
+
+        async function carregarLogs() {
+            try {
+                const res = await fetch('/ultimos-logs');
+                const data = await res.json();
+                const container = document.getElementById('lista-logs');
+                container.innerHTML = data.map(log => `
+                    <div class="bg-white/5 p-2 rounded-lg border border-white/5">
+                        <div class="flex justify-between text-[9px] text-green-500 mb-1">
+                            <span>${log.usuario}</span><span>${log.data}</span>
+                        </div>
+                        <p class="text-slate-300">${log.acao}</p>
+                    </div>
+                `).join('');
+            } catch (e) { console.log("Erro ao carregar logs"); }
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.replace('/');
+        }
+    </script>
+</body>
+</html>

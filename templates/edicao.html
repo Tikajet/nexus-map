@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Map - Edição Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: radial-gradient(circle at center, #05080f 0%, #02040a 100%); }
+        .porta { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; border: 1px solid #1e293b; position: relative; }
+        .porta:hover { border-color: #3b82f6; background: rgba(59, 130, 246, 0.05); transform: translateY(-2px); }
+        
+        /* Estados da Porta */
+        .porta.ativa { border-color: #3b82f6; background: rgba(59, 130, 246, 0.15); box-shadow: 0 0 15px rgba(59, 130, 246, 0.3); z-index: 10; }
+        .porta.preenchida { border-color: #ef4444; background: rgba(239, 68, 68, 0.05); }
+        
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+        .log-item { animation: slideIn 0.3s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
+    </style>
+</head>
+<body class="text-slate-200 min-h-screen p-4 lg:p-8">
+
+    <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <div class="lg:col-span-2 space-y-6">
+            <div class="flex justify-between items-center bg-gray-900/40 p-4 rounded-xl border border-white/5 backdrop-blur-md">
+                <a href="/dashboard" class="text-[10px] font-bold text-blue-400 hover:text-blue-300 uppercase tracking-widest transition-colors">← Voltar ao Painel</a>
+                <h1 class="text-xl font-black text-green-500 italic">NEXUS <span class="text-white">MAPPER</span></h1>
+            </div>
+
+            <div class="bg-blue-900/10 border border-blue-500/20 p-5 rounded-2xl backdrop-blur-sm">
+                <h2 class="text-[10px] font-bold text-blue-400 uppercase mb-4 tracking-[0.2em] flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse"></span>
+                    Configuração de Infraestrutura (POPs)
+                </h2>
+                <div class="flex gap-3">
+                    <input type="text" id="nova_regiao_nome" placeholder="Nome do novo POP (Ex: Pinhais)" 
+                           class="flex-1 bg-black/40 border border-white/10 p-3 rounded-xl outline-none focus:border-blue-500 transition-all text-sm text-white">
+                    <button onclick="cadastrarRegiao()" class="bg-blue-600 hover:bg-blue-500 px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95">
+                        Adicionar
+                    </button>
+                </div>
+                <div id="lista-regioes-gestao" class="flex flex-wrap gap-2 mt-4"></div>
+            </div>
+
+            <div class="bg-gray-900/60 border border-white/10 p-6 rounded-2xl backdrop-blur-md shadow-2xl">
+                <form id="formEdicao" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase px-1">Região / POP Selecionado</label>
+                        <select id="regiao" onchange="resetSelection()" required class="w-full bg-black/60 border border-white/10 p-3 rounded-lg outline-none focus:border-green-500 transition-all text-slate-200 cursor-pointer">
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase px-1">Número do DIO</label>
+                        <select id="numero_dio" onchange="resetSelection()" class="w-full bg-black/60 border border-white/10 p-3 rounded-lg outline-none focus:border-green-500 transition-all text-slate-200 cursor-pointer">
+                            <option value="1">DIO 01</option>
+                            <option value="2">DIO 02</option>
+                            <option value="3">DIO 03</option>
+                            <option value="4">DIO 04</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase px-1">Porta Selecionada</label>
+                        <input type="number" id="porta_dio" placeholder="Clique no grid" required readonly class="w-full bg-black/40 border border-white/5 p-3 rounded-lg outline-none text-blue-400 font-bold text-lg cursor-not-allowed">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-slate-500 uppercase px-1">Destino Final (Rua/Caixa)</label>
+                        <input type="text" id="destino_rua" placeholder="Ex: Rua Almirante, 402" required class="w-full bg-black/60 border border-white/10 p-3 rounded-lg outline-none focus:border-green-500 transition-all text-white">
+                    </div>
+                    <button type="submit" id="btnSalvar" class="md:col-span-2 bg-green-600 hover:bg-green-500 text-white font-black py-4 rounded-xl transition-all uppercase tracking-widest mt-2 shadow-lg shadow-green-900/20 active:scale-[0.98]">
+                        Salvar Mapeamento
+                    </button>
+                </form>
+            </div>
+
+            <div class="bg-black/40 border border-white/5 p-6 rounded-2xl">
+                <div class="flex justify-between items-center mb-6">
+                    <div>
+                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em]">Painel Frontal</p>
+                        <p class="text-[8px] text-slate-600 font-mono">36 PORTAS DE ALTA DENSIDADE</p>
+                    </div>
+                    <div class="flex gap-4 text-[8px] uppercase font-bold">
+                        <span class="flex items-center gap-1.5 text-green-500"><div class="w-2 h-2 bg-green-500 rounded-full"></div> Livre</span>
+                        <span class="flex items-center gap-1.5 text-red-500"><div class="w-2 h-2 bg-red-500 rounded-full"></div> Ocupada</span>
+                    </div>
+                </div>
+                <div id="grid-dio" class="grid grid-cols-6 md:grid-cols-12 gap-3"></div>
+            </div>
+        </div>
+
+        <div class="bg-gray-900/20 border border-white/5 rounded-2xl p-6 flex flex-col h-full min-h-[500px] backdrop-blur-md">
+            <h3 class="text-xs font-bold text-blue-400 uppercase mb-4 flex items-center gap-2">
+                <span class="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></span>
+                Histórico de Porta
+            </h3>
+            <div id="logContainer" class="flex-1 overflow-y-auto space-y-2 pr-2 font-mono scroll-smooth">
+                <div class="h-full flex flex-col items-center justify-center opacity-30 text-center">
+                    <p class="text-[10px] uppercase tracking-tighter">Selecione uma porta no grid para carregar os logs</p>
+                </div>
+            </div>
+            <div id="statusAlert" class="mt-4 p-3 rounded text-[10px] font-bold text-center uppercase hidden"></div>
+        </div>
+    </div>
+
+    <script>
+        // Elementos globais
+        const grid = document.getElementById('grid-dio');
+        const regiaoSelect = document.getElementById('regiao');
+        const numeroDioSelect = document.getElementById('numero_dio');
+        const logContainer = document.getElementById('logContainer');
+        const btnSalvar = document.getElementById('btnSalvar');
+
+        async function inicializarPagina() {
+            try {
+                const res = await fetch('/get-regioes');
+                const regioes = res.ok ? await res.json() : [];
+                
+                // Popula Select
+                regiaoSelect.innerHTML = regioes.map(r => `<option value="${r}">${r}</option>`).join('');
+
+                // Popula Gestão de Tags
+                const gestao = document.getElementById('lista-regioes-gestao');
+                gestao.innerHTML = regioes.map(r => `
+                    <div class="flex items-center gap-2 bg-white/5 border border-white/10 px-3 py-1.5 rounded-lg group hover:border-red-500/50 transition-all">
+                        <span class="text-[9px] font-bold uppercase text-slate-400 group-hover:text-white">${r}</span>
+                        <button onclick="apagarRegiao('${r}')" class="text-slate-600 hover:text-red-500 font-bold text-xs transition-colors">×</button>
+                    </div>
+                `).join('');
+                
+                atualizarVisualDIO();
+            } catch (e) { 
+                console.error("Erro ao iniciar", e);
+                logContainer.innerHTML = '<p class="text-red-500 text-[10px]">Falha ao carregar dados do servidor.</p>';
+            }
+        }
+
+        function resetSelection() {
+            document.getElementById('porta_dio').value = '';
+            document.getElementById('destino_rua').value = '';
+            btnSalvar.innerText = "Salvar Mapeamento";
+            btnSalvar.className = btnSalvar.className.replace(/bg-(blue|green)-600/g, 'bg-green-600');
+            logContainer.innerHTML = '<div class="h-full flex flex-center opacity-30 text-[10px] text-center mt-10 uppercase">Porta liberada - Selecione uma nova</div>';
+            atualizarVisualDIO();
+        }
+
+        async function carregarHistoricoPorta(regiao, dio, porta) {
+            logContainer.innerHTML = '<p class="text-[9px] text-slate-600 animate-pulse">Consultando logs...</p>';
+            try {
+                const response = await fetch(`/logs-porta/${regiao}/${dio}/${porta}`);
+                const logs = await response.json();
+                
+                logContainer.innerHTML = '';
+                if (!logs.length) {
+                    logContainer.innerHTML = '<div class="text-[9px] text-slate-600 italic border border-white/5 p-4 rounded text-center">Nenhum histórico para esta porta.</div>';
+                    return;
+                }
+
+                logs.forEach(l => {
+                    const div = document.createElement('div');
+                    div.className = "log-item bg-white/5 border-l-2 border-green-500 p-2 text-[10px] mb-1 hover:bg-white/10 transition-colors";
+                    div.innerHTML = `
+                        <div class="text-slate-500 text-[8px] mb-1">${l.data || 'Data indisponível'}</div>
+                        <div><b class="text-green-400">${l.usuario || 'Sistema'}:</b> ${l.acao}</div>
+                    `;
+                    logContainer.appendChild(div);
+                });
+            } catch (err) { 
+                logContainer.innerHTML = '<p class="text-red-500 text-[9px]">Erro ao ler logs.</p>';
+            }
+        }
+
+        async function atualizarVisualDIO() {
+            const regiao = regiaoSelect.value;
+            const dioId = numeroDioSelect.value;
+            if(!regiao) return;
+
+            grid.innerHTML = ''; 
+            try {
+                const response = await fetch(`/portas-ocupadas/${regiao}/${dioId}`);
+                const ocupadas = response.ok ? await response.json() : []; 
+
+                for(let i=1; i<=36; i++) {
+                    const estaOcupada = ocupadas.includes(i);
+                    const statusClass = estaOcupada ? 'preenchida' : '';
+                    const ledColor = estaOcupada ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]' : 'bg-green-500/20';
+
+                    const portaDiv = document.createElement('div');
+                    portaDiv.id = `p-${i}`;
+                    portaDiv.className = `porta ${statusClass} flex flex-col items-center p-2 rounded bg-gray-900/40`;
+                    portaDiv.onclick = () => selecionarPorta(i, estaOcupada);
+                    portaDiv.innerHTML = `
+                        <div class="w-4 h-4 bg-black/40 rounded-sm border border-white/5 mb-1 flex items-center justify-center pointer-events-none">
+                            <div id="led-${i}" class="w-1.5 h-1.5 ${ledColor} rounded-full transition-all duration-300"></div>
+                        </div>
+                        <span class="text-[8px] font-mono text-slate-500 pointer-events-none">${i.toString().padStart(2, '0')}</span>
+                    `;
+                    grid.appendChild(portaDiv);
+                }
+            } catch (err) { console.error("Erro no mapa"); }
+        }
+
+        async function selecionarPorta(n, ocupada) {
+            const regiao = regiaoSelect.value;
+            const dioId = numeroDioSelect.value;
+            
+            document.getElementById('porta_dio').value = n;
+            
+            // UI Update
+            document.querySelectorAll('.porta').forEach(p => p.classList.remove('ativa'));
+            document.getElementById(`p-${n}`).classList.add('ativa');
+
+            // Troca cor do LED para "selecionado" (Azul)
+            document.querySelectorAll('[id^="led-"]').forEach((led, idx) => {
+                // Se não for o atual, volta à cor original baseado no estado
+                if((idx + 1) !== n) {
+                    const isOcupada = document.getElementById(`p-${idx+1}`).classList.contains('preenchida');
+                    led.className = `w-1.5 h-1.5 ${isOcupada ? 'bg-red-500' : 'bg-green-500/20'} rounded-full transition-all`;
+                }
+            });
+            document.getElementById(`led-${n}`).className = "w-1.5 h-1.5 bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.8)] rounded-full transition-all";
+
+            await carregarHistoricoPorta(regiao, dioId, n);
+
+            if (ocupada) {
+                try {
+                    const resp = await fetch(`/detalhes-porta/${regiao}/${dioId}/${n}`);
+                    const d = await resp.json();
+                    if (d.encontrado) {
+                        document.getElementById('destino_rua').value = d.destino;
+                        btnSalvar.innerText = "ATUALIZAR REGISTRO";
+                        btnSalvar.classList.replace('bg-green-600', 'bg-blue-600');
+                    }
+                } catch (e) { console.error("Erro detalhes"); }
+            } else {
+                document.getElementById('destino_rua').value = '';
+                btnSalvar.innerText = "SALVAR NOVO";
+                btnSalvar.classList.replace('bg-blue-600', 'bg-green-600');
+            }
+        }
+
+        document.getElementById('formEdicao').onsubmit = async (e) => {
+            e.preventDefault();
+            const alertBox = document.getElementById('statusAlert');
+            const portaSel = parseInt(document.getElementById('porta_dio').value);
+            
+            if(!portaSel) {
+                alert("Clique em uma porta no grid abaixo antes de salvar.");
+                return;
+            }
+
+            const dados = {
+                regiao: regiaoSelect.value,
+                numero_dio: parseInt(numeroDioSelect.value),
+                porta_dio: portaSel,
+                destino_rua: document.getElementById('destino_rua').value.trim(),
+                usuario: localStorage.getItem('nexus_user') || 'Thiago' 
+            };
+
+            try {
+                btnSalvar.disabled = true;
+                btnSalvar.innerText = "PROCESSANDO...";
+
+                const response = await fetch('/salvar-conexao', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(dados)
+                });
+
+                if (response.ok) {
+                    alertBox.innerText = "✓ REGISTRO ATUALIZADO";
+                    alertBox.className = "mt-4 p-3 rounded text-[10px] font-bold text-center uppercase block bg-green-500/20 text-green-400";
+                    await carregarHistoricoPorta(dados.regiao, dados.numero_dio, portaSel);
+                    atualizarVisualDIO(); 
+                }
+            } catch (err) { 
+                alertBox.innerText = "X ERRO NA COMUNICAÇÃO";
+                alertBox.className = "mt-4 p-3 rounded text-[10px] font-bold text-center uppercase block bg-red-500/20 text-red-400";
+            } finally {
+                btnSalvar.disabled = false;
+                btnSalvar.innerText = "Salvar Mapeamento";
+                alertBox.classList.remove('hidden');
+                setTimeout(() => alertBox.classList.add('hidden'), 3000);
+            }
+        };
+
+        async function cadastrarRegiao() {
+            const input = document.getElementById('nova_regiao_nome');
+            const nome = input.value.trim();
+            if(!nome) return;
+            
+            try {
+                const res = await fetch('/add-regiao', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ nome: nome })
+                });
+                if(res.ok) {
+                    input.value = '';
+                    await inicializarPagina();
+                }
+            } catch (e) { alert("Erro ao adicionar POP"); }
+        }
+
+        async function apagarRegiao(nome) {
+            if(!confirm(`Excluir o POP "${nome}" e todos os seus mapeamentos?`)) return;
+            try {
+                const res = await fetch(`/del-regiao/${nome}`, { method: 'DELETE' });
+                if(res.ok) await inicializarPagina();
+            } catch (e) { alert("Erro ao remover"); }
+        }
+
+        window.onload = inicializarPagina;
+    </script>
+</body>
+</html>

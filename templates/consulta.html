@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Map - Consulta</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: radial-gradient(circle at center, #05080f 0%, #02040a 100%); }
+        .glass { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.05); }
+        .porta-view { transition: all 0.2s; border: 1px solid #1e293b; cursor: pointer; }
+        .porta-view.ocupada { border-color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+        .porta-view.livre { border-color: #22c55e; background: rgba(34, 197, 94, 0.05); }
+        .porta-view:hover { transform: scale(1.05); z-index: 10; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+    </style>
+</head>
+<body class="text-slate-200 min-h-screen p-4 lg:p-8">
+
+    <div class="max-w-5xl mx-auto space-y-6">
+        <div class="flex justify-between items-center glass p-4 rounded-xl border border-white/5">
+            <a href="/dashboard" class="text-[10px] font-bold text-blue-400 hover:text-blue-300 uppercase tracking-widest">← Voltar ao Início</a>
+            <h1 class="text-xl font-black text-green-500 italic">NEXUS <span class="text-white">SEARCH</span></h1>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <div class="lg:col-span-1 space-y-4">
+                <div class="glass p-6 rounded-2xl shadow-2xl">
+                    <label class="text-[10px] font-bold text-slate-500 uppercase mb-2 block">Busca Rápida</label>
+                    <div class="flex flex-col gap-2">
+                        <input type="text" id="busca" onkeyup="if(event.key==='Enter') buscar()"
+                            placeholder="Rua, Região..." 
+                            class="w-full bg-black/60 border border-white/10 p-3 rounded-lg outline-none focus:border-green-500 transition-all text-sm">
+                        
+                        <button onclick="buscar()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg transition-all uppercase text-[10px] tracking-widest">
+                            Pesquisar no Banco
+                        </button>
+                    </div>
+                </div>
+
+                <div id="resultado" class="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+                    <p class="text-center text-slate-600 text-[10px] italic mt-10 uppercase">Resultados aparecerão aqui</p>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 space-y-4">
+                <div class="glass p-6 rounded-2xl border border-white/5">
+                    <div class="flex justify-between items-center mb-6">
+                        <div>
+                            <h2 class="text-sm font-bold uppercase tracking-tight text-white">Explorar DIO</h2>
+                            <p class="text-[9px] text-slate-500 uppercase">Selecione o DIO para ver o mapa de portas</p>
+                        </div>
+                        <input type="number" id="dio_explorar" value="1" onchange="carregarMapaDIO()"
+                            class="w-20 bg-black/60 border border-white/20 p-2 rounded-lg text-center font-bold text-green-500 outline-none focus:border-green-500">
+                    </div>
+
+                    <div id="grid-consulta" class="grid grid-cols-6 md:grid-cols-12 gap-2 mb-6">
+                        </div>
+
+                    <div id="detalhe-porta" class="hidden glass bg-green-500/5 border-green-500/20 p-4 rounded-xl animate-in fade-in duration-500">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <span id="det-porta-num" class="text-2xl font-black text-white font-mono">P-01</span>
+                                <p id="det-regiao" class="text-[10px] font-bold text-green-500 uppercase mt-1">REGIAO</p>
+                                <p id="det-destino" class="text-sm text-slate-200 font-medium mt-2 italic">---</p>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-[8px] bg-green-500 text-black px-2 py-1 rounded font-black uppercase">Ocupada</span>
+                                <p id="det-data" class="text-[9px] text-slate-500 mt-2">Data: --/--/--</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- FUNÇÃO 1: BUSCA POR TEXTO ---
+        async function buscar() {
+            const termo = document.getElementById("busca").value;
+            const div = document.getElementById("resultado");
+            if (!termo) return;
+
+            div.innerHTML = `<p class="text-center text-blue-500 animate-pulse text-[10px] font-bold mt-10">BUSCANDO...</p>`;
+
+            try {
+                const res = await fetch(`/buscar?q=${termo}`);
+                const data = await res.json();
+                div.innerHTML = "";
+
+                if (data.length === 0) {
+                    div.innerHTML = `<p class="text-center text-red-400 text-[10px] mt-10 font-bold uppercase">Nenhum registro encontrado</p>`;
+                    return;
+                }
+
+                data.forEach(item => {
+                    div.innerHTML += `
+                    <div class="glass p-3 rounded-xl border-l-2 border-blue-500 flex justify-between items-center hover:bg-white/5 transition-all cursor-pointer" 
+                         onclick="focarNoDio(${item.dio}, ${item.porta})">
+                        <div class="max-w-[150px]">
+                            <div class="text-[8px] font-bold text-slate-500 uppercase">${item.regiao}</div>
+                            <div class="text-white font-medium text-xs truncate uppercase">${item.destino}</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[8px] font-bold text-blue-400 uppercase">DIO ${item.dio}</div>
+                            <div class="text-lg font-black text-white font-mono leading-none">P-${item.porta.toString().padStart(2, '0')}</div>
+                        </div>
+                    </div>`;
+                });
+            } catch (e) { div.innerHTML = "Erro."; }
+        }
+
+        // --- FUNÇÃO 2: CARREGAR O MAPA VISUAL DO DIO ---
+        async function carregarMapaDIO() {
+            const dioId = document.getElementById('dio_explorar').value;
+            const grid = document.getElementById('grid-consulta');
+            const cardDetalhe = document.getElementById('detalhe-porta');
+            cardDetalhe.classList.add('hidden');
+            grid.innerHTML = '';
+
+            try {
+                const res = await fetch(`/portas-ocupadas/${dioId}`);
+                const ocupadas = await res.json();
+
+                for(let i=1; i<=36; i++) {
+                    const estaOcupada = ocupadas.includes(i);
+                    const statusClass = estaOcupada ? 'ocupada' : 'livre';
+                    const ledColor = estaOcupada ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]' : 'bg-green-500/20';
+
+                    grid.innerHTML += `
+                        <div onclick="verDetalhes(${dioId}, ${i}, ${estaOcupada})" id="view-p-${i}" 
+                             class="porta-view ${statusClass} flex flex-col items-center p-2 rounded bg-black/20">
+                            <div class="w-1.5 h-1.5 ${ledColor} rounded-full mb-1"></div>
+                            <span class="text-[8px] font-mono ${estaOcupada ? 'text-white' : 'text-slate-600'}">${i.toString().padStart(2, '0')}</span>
+                        </div>`;
+                }
+            } catch (e) { console.error("Erro mapa"); }
+        }
+
+        // --- FUNÇÃO 3: VER DETALHES DA PORTA CLICADA ---
+        async function verDetalhes(dio, porta, ocupada) {
+            const card = document.getElementById('detalhe-porta');
+            
+            // Remove destaque de outras portas e marca a atual
+            document.querySelectorAll('.porta-view').forEach(p => p.classList.remove('ring-1', 'ring-white'));
+            document.getElementById(`view-p-${porta}`).classList.add('ring-1', 'ring-white');
+
+            if (!ocupada) {
+                card.classList.remove('hidden');
+                document.getElementById('det-porta-num').innerText = `P-${porta.toString().padStart(2, '0')}`;
+                document.getElementById('det-regiao').innerText = "DISPONÍVEL";
+                document.getElementById('det-regiao').className = "text-[10px] font-bold text-green-500 uppercase mt-1";
+                document.getElementById('det-destino').innerText = "Porta livre para novo mapeamento.";
+                document.getElementById('det-data').innerText = "";
+                return;
+            }
+
+            try {
+                const res = await fetch(`/detalhes-porta/${dio}/${porta}`);
+                const d = await res.json();
+                if (d.encontrado) {
+                    card.classList.remove('hidden');
+                    document.getElementById('det-porta-num').innerText = `P-${porta.toString().padStart(2, '0')}`;
+                    document.getElementById('det-regiao').innerText = d.regiao;
+                    document.getElementById('det-regiao').className = "text-[10px] font-bold text-blue-400 uppercase mt-1";
+                    document.getElementById('det-destino').innerText = d.destino;
+                    document.getElementById('det-data').innerText = `Cadastrado em: ${d.data}`;
+                }
+            } catch (e) { console.log("Erro detalhes"); }
+        }
+
+        // Atalho: Quando clicar no resultado da busca, ele abre o DIO certo
+        function focarNoDio(dio, porta) {
+            document.getElementById('dio_explorar').value = dio;
+            carregarMapaDIO().then(() => {
+                verDetalhes(dio, porta, true);
+            });
+        }
+
+        window.onload = carregarMapaDIO;
+    </script>
+</body>
+</html>

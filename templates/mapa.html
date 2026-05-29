@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Mapa de Rede</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+.box {
+    padding: 10px;
+    border-radius: 10px;
+    margin: 10px;
+}
+.olt { background: #1e3a8a; }
+.dio { background: #065f46; }
+.cliente { background: #7c2d12; }
+
+.linha {
+    height: 2px;
+    background: white;
+    margin: 4px 0;
+}
+</style>
+
+</head>
+
+<body class="bg-black text-white p-6">
+
+<h1 class="text-2xl mb-6">🌐 Mapa OLT → DIO → Cliente</h1>
+
+<div id="mapa"></div>
+
+<script>
+
+async function carregarMapa(){
+    let res = await fetch('/mapa')
+    let data = await res.json()
+
+    let mapa = document.getElementById("mapa")
+    mapa.innerHTML = ""
+
+    let estrutura = {}
+
+    // Organizar dados
+    data.forEach(item => {
+        if(!estrutura[item.equipamento]){
+            estrutura[item.equipamento] = {
+                tipo: item.tipo,
+                portas: []
+            }
+        }
+
+        if(item.porta){
+            estrutura[item.equipamento].portas.push(item)
+        }
+    })
+
+    // Renderizar
+    for(let eq in estrutura){
+
+        let bloco = document.createElement("div")
+
+        let tipoClass = estrutura[eq].tipo == "OLT" ? "olt" :
+                        estrutura[eq].tipo == "DIO" ? "dio" : "cliente"
+
+        bloco.className = "box " + tipoClass
+
+        bloco.innerHTML = `<b>${eq}</b> (${estrutura[eq].tipo})`
+
+        estrutura[eq].portas.forEach(p => {
+
+            let linha = document.createElement("div")
+            linha.className = "linha"
+
+            let texto = document.createElement("div")
+            texto.innerHTML = `🔌 Porta ${p.porta} → ${p.destino || "livre"}`
+
+            bloco.appendChild(linha)
+            bloco.appendChild(texto)
+        })
+
+        mapa.appendChild(bloco)
+    }
+}
+
+carregarMapa()
+
+</script>
+
+</body>
+</html>

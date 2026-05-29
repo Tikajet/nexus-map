@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>DIO Visual PRO</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+.porta {
+    width: 60px;
+    height: 40px;
+    margin: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    transition: 0.2s;
+}
+
+.porta:hover {
+    transform: scale(1.1);
+}
+
+/* CORRETO */
+.livre { background: #16a34a; }   /* verde */
+.ocupado { background: #dc2626; } /* vermelho */
+</style>
+
+</head>
+<body class="bg-black text-white p-6">
+
+<h1 class="text-2xl mb-4">🔌 DIO Visual PRO</h1>
+
+<input id="equipamento_id" placeholder="ID do DIO"
+class="p-2 text-black rounded">
+
+<button onclick="carregarDIO()"
+class="bg-blue-600 px-4 py-2 rounded ml-2">
+Carregar
+</button>
+
+<div id="grid" class="mt-6 grid grid-cols-8 gap-2"></div>
+
+<script>
+
+const API = "http://127.0.0.1:5000"
+
+async function carregarDIO() {
+
+    let id = document.getElementById("equipamento_id").value
+
+    if(!id){
+        alert("Digite o ID do DIO")
+        return
+    }
+
+    let res = await fetch(API + `/dio/${id}`)
+    let data = await res.json()
+
+    console.log("DADOS:", data)
+
+    let grid = document.getElementById("grid")
+    grid.innerHTML = ""
+
+    for (let i = 1; i <= 64; i++) {
+
+        // 🔥 CORREÇÃO AQUI
+        let porta = data.find(p => p.nome.includes(i))
+
+        let div = document.createElement("div")
+        div.classList.add("porta")
+        div.innerText = i
+
+        if (porta && porta.destino) {
+            div.classList.add("ocupado")
+
+            div.onclick = () => {
+                alert("🔴 Porta " + i + "\nDestino: " + porta.destino)
+            }
+
+        } else {
+            div.classList.add("livre")
+
+            div.onclick = () => {
+                let novo = prompt("🟢 Porta livre\n\nMapear para:")
+
+                if(novo){
+                    mapearPorta(porta?.porta_id, i, novo)
+                }
+            }
+        }
+
+        grid.appendChild(div)
+    }
+}
+
+// 🔥 FUNÇÃO DE MAPEAR
+async function mapearPorta(porta_id, numero, destino){
+
+    if(!porta_id){
+        // buscar ID real da porta
+        let r = await fetch(API + "/portas")
+        let portas = await r.json()
+
+        let p = portas.find(x => x.nome.includes(numero))
+
+        if(!p){
+            alert("Porta não encontrada no banco")
+            return
+        }
+
+        porta_id = p.id
+    }
+
+    await fetch(API + "/mapear", {
+        method:"POST",
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({
+            porta_id: porta_id,
+            destino: destino
+        })
+    })
+
+    alert("✅ Mapeado com sucesso")
+    carregarDIO()
+}
+
+</script>
+
+</body>
+</html>

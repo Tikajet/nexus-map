@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Map | Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: radial-gradient(circle at center, #0f172a 0%, #020617 100%); }
+        .glass-login { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.05); }
+    </style>
+</head>
+<body class="text-white flex items-center justify-center h-screen overflow-hidden">
+
+    <div class="text-center glass-login p-12 rounded-3xl shadow-2xl w-full max-w-sm mx-4">
+        <h1 class="text-5xl font-black bg-gradient-to-b from-white to-slate-500 bg-clip-text text-transparent italic tracking-tighter">
+            NEXUS <span class="text-green-500">MAP</span>
+        </h1>
+        <p class="text-slate-400 text-[11px] font-bold uppercase tracking-[0.4em] mt-1">
+            Pinhais Net
+        </p>
+        <p class="text-slate-600 text-[8px] uppercase tracking-[0.2em] mb-10">Infrastructure Intelligence</p>
+
+        <div class="flex flex-col gap-3">
+            <input type="text" id="username" placeholder="OPERADOR" class="bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-center focus:border-green-500 outline-none transition-all font-mono text-sm">
+            <input type="password" id="password" placeholder="SENHA" class="bg-black/40 border border-white/10 px-4 py-3 rounded-xl text-center focus:border-green-500 outline-none transition-all font-mono text-sm">
+            <button onclick="fazerLogin()" id="btn-acessar" class="bg-green-600 hover:bg-green-500 text-black font-black py-4 rounded-xl transition-all uppercase tracking-widest text-xs mt-2">
+                Acessar Sistema
+            </button>
+        </div>
+        
+        <div id="msg-erro" class="mt-4 text-red-500 text-[10px] uppercase font-bold hidden">Credenciais Inválidas</div>
+
+        <div class="mt-12 pt-6 border-t border-white/5">
+            <p class="text-[9px] text-slate-500 uppercase tracking-widest">
+                developer <span class="text-slate-300 font-bold">Thiago Pauluk</span>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        async function fazerLogin() {
+            const login = document.getElementById('username').value;
+            const senha = document.getElementById('password').value;
+            const btn = document.getElementById('btn-acessar');
+            const erro = document.getElementById('msg-erro');
+
+            if (!login || !senha) return;
+
+            btn.innerText = "AUTENTICANDO...";
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/auth', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ login: login, senha: senha })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.status === "sucesso") {
+                    localStorage.setItem('nexus_user', login.toUpperCase());
+                    localStorage.setItem('nexus_tipo', data.tipo);
+                    window.location.replace('/dashboard');
+                } else {
+                    erro.classList.remove('hidden');
+                    btn.innerText = "Acessar Sistema";
+                    btn.disabled = false;
+                }
+            } catch (e) {
+                btn.disabled = false;
+                btn.innerText = "Acessar Sistema";
+            }
+        }
+
+        window.onload = () => {
+            if (localStorage.getItem('nexus_user')) {
+                window.location.replace('/dashboard');
+            }
+        }
+    </script>
+</body>
+</html>
